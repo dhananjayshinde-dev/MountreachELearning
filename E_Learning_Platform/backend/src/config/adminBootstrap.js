@@ -10,8 +10,8 @@ const User = require('../models/user.model');
  */
 const ensureAdminUser = async () => {
   try {
-    const adminEmail = 'admin@gmail.com';
-    const adminPassword = 'Admin@123';
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@gmail.com').toLowerCase().trim();
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@123';
 
     let adminUser = await User.findOne({ email: adminEmail });
 

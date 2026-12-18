@@ -89,7 +89,8 @@ const getAllTickets = async (req, res, next) => {
           subject: t.subject,
           category: t.category,
           priority: t.priority,
-          message: t.message,
+          message: t.description || t.message || '',
+          description: t.description || t.message || '',
           status: t.status,
           createdAt: t.createdAt,
           user: {
@@ -123,6 +124,11 @@ const updateTicketStatus = async (req, res, next) => {
   try {
     const { ticketId } = req.params;
     const { status } = req.body;
+    const validStatuses = ['Open', 'In Progress', 'Resolved'];
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Invalid ticket status. Must be Open, In Progress, or Resolved.' });
+    }
 
     const user = await User.findOne({ 'supportTickets.ticketId': ticketId });
     if (!user) {

@@ -35,7 +35,10 @@ if (require.main === module) {
   (async () => {
     try {
       console.log('🌱 Starting DB Seeder CLI...');
-      await connectDB();
+      const conn = await connectDB();
+      if (!conn) {
+        throw new Error('Could not connect to MongoDB. Check MONGODB_URI and Atlas Network Access.');
+      }
       await seedDB();
       console.log('✅ Seed completed. Exiting.');
       process.exit(0);

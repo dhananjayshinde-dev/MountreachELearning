@@ -121,18 +121,14 @@ const userSchema = new mongoose.Schema(
 );
 
 // Pre-save hook: automatically hash password if created or modified
-userSchema.pre('save', async function (next) {
+// Uses promise-based async middleware (compatible with Mongoose 8 & 9)
+userSchema.pre('save', async function () {
   if (!this.isModified('password')) {
-    return next();
+    return;
   }
 
-  try {
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
-  }
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
 });
 
 // Compare plaintext candidate password with hashed password

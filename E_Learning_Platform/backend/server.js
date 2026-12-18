@@ -6,14 +6,16 @@ const Course = require('./src/models/course.model');
 const { seedDB } = require('./seed/seed');
 const { ensureAdminUser } = require('./src/config/adminBootstrap');
 
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
+const HOST = process.env.HOST || '0.0.0.0';
 
 const startServer = async () => {
   try {
-    // 1. Start HTTP Server immediately so nodemon never crashes
-    const server = app.listen(PORT, () => {
-      console.log(`🚀 Server running on http://localhost:${PORT}`);
-      console.log(`🔗 API Base: http://localhost:${PORT}/api`);
+    // 1. Start HTTP Server immediately bound to 0.0.0.0 for cloud platforms (Render/Docker)
+    const server = app.listen(PORT, HOST, () => {
+      const displayHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
+      console.log(`🚀 Server running on http://${displayHost}:${PORT} (bound to ${HOST})`);
+      console.log(`🔗 API Base: http://${displayHost}:${PORT}/api`);
       console.log(`🌐 Mode: ${process.env.NODE_ENV || 'development'}`);
     });
 

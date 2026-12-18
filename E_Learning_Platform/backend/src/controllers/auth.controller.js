@@ -3,10 +3,11 @@ const { generateToken } = require('../utils/jwt.util');
 
 // Helper to set httpOnly cookie
 const setAuthCookie = (res, token) => {
+  const isProd = process.env.NODE_ENV === 'production';
   res.cookie('token', token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
   });
 };
@@ -19,7 +20,8 @@ const register = async (req, res, next) => {
     const { name, email, password, college, branch } = req.body;
 
     // Disallow registration using dedicated admin email
-    if (email && email.toLowerCase().trim() === 'admin@gmail.com') {
+    const reservedAdminEmail = (process.env.ADMIN_EMAIL || 'admin@gmail.com').toLowerCase().trim();
+    if (email && email.toLowerCase().trim() === reservedAdminEmail) {
       return res.status(400).json({
         message: 'The Administrator account is reserved and pre-configured. Please log in directly with your admin credentials.',
       });
@@ -103,10 +105,11 @@ const login = async (req, res, next) => {
 // @route   POST /api/auth/logout
 // @access  Public
 const logout = async (req, res) => {
+  const isProd = process.env.NODE_ENV === 'production';
   res.clearCookie('token', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
   });
   res.json({ message: 'Logged out successfully.' });
 };

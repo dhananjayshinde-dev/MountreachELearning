@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const mongoose = require('mongoose');
 
 const authRoutes = require('./routes/auth.routes');
 const courseRoutes = require('./routes/course.routes');
@@ -11,24 +12,44 @@ const { errorHandler } = require('./middlewares/error.middleware');
 
 const app = express();
 
-// CORS configuration supporting credentials (cookies) and local frontends
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://localhost:3000',
-  process.env.CORS_ORIGIN,
-].filter(Boolean);
+// Normalize origins (trim whitespace and strip trailing slashes)
+const normalizeOrigin = (origin) => (origin ? origin.trim().replace(/\/+$/, '') : '');
+
+// CORS configuration supporting credentials (cookies), local frontends, and comma-separated CORS_ORIGIN
+const envOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    'http://localhost:5173',
+    'http://localhost:3000',
+    ...envOrigins,
+  ])
+);
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps, curl, postman)
-    if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+    // Allow requests with no origin (mobile apps, curl, Postman, health checks)
+    if (!origin) {
       return callback(null, true);
     }
-    return callback(new Error('Not allowed by CORS'));
+
+    const normalized = normalizeOrigin(origin);
+    if (allowedOrigins.includes(normalized) || process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+
+    console.warn(`🚫 Blocked by CORS: ${origin} (allowed: ${allowedOrigins.join(', ')})`);
+    const corsErr = new Error(`Not allowed by CORS: ${origin}`);
+    corsErr.statusCode = 403;
+    return callback(corsErr);
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['X-Total-Count'],
 };
 
 app.use(cors(corsOptions));
@@ -65,11 +86,9 @@ app.get('/', (req, res) => {
   });
 });
 
-const mongoose = require('mongoose');
-
 // Database Readiness Check Middleware
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health' || req.path.startsWith('/dummy')) {
+  if (req.path === '/health') {
     return next();
   }
   if (mongoose.connection.readyState !== 1) {

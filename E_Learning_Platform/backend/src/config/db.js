@@ -2,7 +2,9 @@ const dns = require('dns');
 
 // Prevent Windows Node.js DNS resolution failures for Atlas SRV records
 try {
-  dns.setServers(['8.8.8.8', '8.8.4.4']);
+  if (process.platform === 'win32') {
+    dns.setServers(['8.8.8.8', '8.8.4.4']);
+  }
   if (dns.setDefaultResultOrder) {
     dns.setDefaultResultOrder('ipv4first');
   }
@@ -14,6 +16,18 @@ const mongoose = require('mongoose');
 
 let isConnected = false;
 let retryTimeout = null;
+
+mongoose.connection.on('connected', () => {
+  isConnected = true;
+});
+
+mongoose.connection.on('disconnected', () => {
+  isConnected = false;
+});
+
+mongoose.connection.on('error', () => {
+  isConnected = false;
+});
 
 const connectDB = async (onConnectCallback = null) => {
   const connUri = (process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
@@ -33,7 +47,7 @@ const connectDB = async (onConnectCallback = null) => {
     console.log(`📡 Connecting to MongoDB Atlas Cloud Cluster (${sanitizedHost})...`);
 
     const conn = await mongoose.connect(connUri, {
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 10000,
       family: 4, // Force IPv4
     });
 
@@ -82,7 +96,10 @@ const connectDB = async (onConnectCallback = null) => {
 };
 
 const disconnectDB = async () => {
-  if (retryTimeout) clearTimeout(retryTimeout);
+  if (retryTimeout) {
+    clearTimeout(retryTimeout);
+    retryTimeout = null;
+  }
   await mongoose.disconnect();
 };
 
